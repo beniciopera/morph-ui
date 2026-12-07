@@ -1,0 +1,24 @@
+{
+  "$schema": "https://shadcn-vue.com/schema/registry.json",
+  "name": "morphui",
+  "homepage": "https://www.morphui.tech",
+  "items": [
+    {
+      "name": "animated-dialog",
+      "type": "registry:block",
+      "title": "Animated Dialog",
+      "description": "A Vue button and native dialog that morph between the trigger and panel.",
+      "dependencies": ["gsap@^3.14.0"],
+      "files": [
+        {
+          "path": "registry/morphui/animated-dialog/AnimatedButton.ts",
+          "type": "registry:component"
+        },
+        {
+          "path": "registry/morphui/animated-dialog/AnimatedDialog.vue",
+          "type": "registry:component"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 112" fill="none">
+  <rect width="350" height="112" rx="16" fill="#18181b"/>
+  <g transform="translate(18 8)">
+    <path d="M13 70V35C13 22 28 17 37 28L48 43L59 28C68 17 83 22 83 35V70" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="106" y="64" font-family="Inter, Arial, sans-serif" font-size="51" font-weight="600" letter-spacing="-3" fill="#ffffff">morph<tspan font-weight="400">UI</tspan></text>
+  </g>
+</svg>

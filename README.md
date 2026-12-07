@@ -1,4 +1,6 @@
-# morphUI Components
+<h1>
+  <img src="./assets/morphui-wordmark-white.svg" alt="morphUI Components" width="240">
+</h1>
 
 The source registry for morphUI’s animated Vue components. [Documentation and live demos](https://www.morphui.tech/)
 
@@ -12,7 +14,7 @@ Run the CLI from the root of your Vue app. If the app already has a shadcn-vue `
 
 ```sh
 npx shadcn-vue@2.9.0 init
-npx shadcn-vue@2.9.0 add beniciopera/morphui-components/animated-dialog
+npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog
 ```
 
 The CLI installs GSAP and copies the component source into your app. Import the files using the paths printed in the terminal.

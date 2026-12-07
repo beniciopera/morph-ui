@@ -26,3 +26,7 @@ npx shadcn-vue@2.9.0 build --output ./dist/r
 ```
 
 When reporting a bug, include your Vue version, browser, and a minimal reproduction.
+
+## License
+
+The morphUI component source is available under the [MIT License](LICENSE).

@@ -12,14 +12,19 @@ Set `position="anchored"` on `AnimatedDialog` to expand the panel from its trigg
 
 ## Installation
 
-Run the CLI from the root of your Vue app. If the app already has a shadcn-vue `components.json`, skip the `init` command.
+Run the CLI from the root of your Vue 3.5+ app. It works without Tailwind CSS, PostCSS configuration, or a shadcn-vue `components.json`.
 
 ```sh
-npx shadcn-vue@2.9.0 init
 npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog
 ```
 
-The CLI installs GSAP and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into your app. Import the components using the paths printed in the terminal.
+The CLI installs GSAP and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into `src/components/morphui/animated-dialog/`. Import the components from that folder and edit the source directly in your project.
+
+Use `--path` if your app keeps components in a different directory.
+
+```sh
+npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog --path app/components/morphui/animated-dialog
+```
 
 ## Contributing
 

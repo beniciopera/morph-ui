@@ -5,22 +5,25 @@
   "items": [
     {
       "name": "animated-dialog",
-      "type": "registry:block",
+      "type": "registry:item",
       "title": "Animated Dialog",
       "description": "A Vue button and native dialog that morph between the trigger and panel.",
       "dependencies": ["gsap@^3.14.0"],
       "files": [
         {
           "path": "registry/morphui/animated-dialog/AnimatedButton.ts",
-          "type": "registry:component"
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-dialog/AnimatedButton.ts"
         },
         {
           "path": "registry/morphui/animated-dialog/AnimatedDialog.vue",
-          "type": "registry:component"
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-dialog/AnimatedDialog.vue"
         },
         {
           "path": "registry/morphui/animated-dialog/useAnchoredDialogPosition.ts",
-          "type": "registry:component"
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-dialog/useAnchoredDialogPosition.ts"
         }
       ]
     }

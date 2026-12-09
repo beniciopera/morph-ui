@@ -17,6 +17,10 @@
         {
           "path": "registry/morphui/animated-dialog/AnimatedDialog.vue",
           "type": "registry:component"
+        },
+        {
+          "path": "registry/morphui/animated-dialog/useAnchoredDialogPosition.ts",
+          "type": "registry:component"
         }
       ]
     }

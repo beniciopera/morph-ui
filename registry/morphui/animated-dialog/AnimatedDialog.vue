@@ -25,23 +25,32 @@
 import gsap from 'gsap'
 import { CustomEase } from 'gsap/CustomEase'
 import { Flip } from 'gsap/Flip'
-import { Comment, cloneVNode, onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
+import { Comment, cloneVNode, nextTick, onBeforeUnmount, onMounted, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import type { FunctionalComponent, VNode } from 'vue'
+import {
+  dialogRect, sameDialogRect, useAnchoredDialogPosition,
+  type DialogRect, type PreferredDirection,
+} from './useAnchoredDialogPosition'
 
 type CloseSlot = { close: () => void }
 
 const props = withDefaults(defineProps<{
   triggerId: string
+  position?: 'centered' | 'anchored'
+  preferredDirection?: PreferredDirection
   closeOnEscape?: boolean
   dismissableMask?: boolean
   ariaLabel?: string
   ariaLabelledby?: string
   ariaDescribedby?: string
 }>(), {
+  position: 'centered',
+  preferredDirection: 'auto',
   closeOnEscape: true,
   dismissableMask: false,
 })
 const open = defineModel<boolean>('open', { required: true })
+const position = shallowRef(props.position)
 const slots = defineSlots<{
   default?(props: CloseSlot): unknown
   content?(props: CloseSlot): unknown
@@ -88,15 +97,22 @@ let opening = false
 let hiddenTrigger: HTMLElement | undefined
 let buttonVisual: HTMLDivElement | undefined
 let pressedMask = false
+let anchored: ReturnType<typeof useAnchoredDialogPosition> | undefined
+let removeMotionListener: (() => void) | undefined
 
 const travelDuration = 0.6
 const interruptedCloseSpeed = 0.6
+const interruptedCloseEase = 'power2.out'
 const backdropFade = { opacity: 0, duration: 0.22, ease: 'power1.inOut' }
 const openingFade = { start: 0.04, duration: 0.14, ease: 'power1.inOut' }
 const closingFade = { start: 0.15, duration: 0.21, ease: 'power1.inOut' }
 const enlargedButton = { scale: 1.1, filter: 'blur(6px)' }
 
-function copyButton(trigger: HTMLElement, bounds: DOMRect) {
+function interruptedCloseDuration(elapsed: number) {
+  return elapsed / interruptedCloseSpeed
+}
+
+function copyButton(trigger: HTMLElement, bounds: DialogRect) {
   const copy = trigger.cloneNode(true) as HTMLElement
   const originals = [trigger, ...trigger.querySelectorAll('*')]
   const copies = [copy, ...copy.querySelectorAll('*')]
@@ -188,6 +204,15 @@ function restoreTrigger() {
   hiddenTrigger = undefined
 }
 
+function mountButtonCopy(trigger: HTMLElement, copy: HTMLDivElement, layer: HTMLDivElement) {
+  buttonVisual?.remove()
+  if (hiddenTrigger !== trigger) restoreTrigger()
+  hiddenTrigger = trigger
+  trigger.setAttribute('data-animated-button-morphing', '')
+  buttonVisual = copy
+  layer.append(copy)
+}
+
 function clearExit(element: HTMLDialogElement) {
   if (!element.hasAttribute('data-closing')) return
 
@@ -225,6 +250,9 @@ function closeModal(element: HTMLDialogElement) {
   clearExit(element)
   restoreTrigger()
   if (element.open) element.close()
+  anchored?.stop()
+  anchored = undefined
+  element.removeAttribute('data-reserve-gutter')
 }
 
 function onNativeClose() {
@@ -236,7 +264,33 @@ function onNativeClose() {
   close()
 }
 
-function sync(eases: {
+function positionAnchoredPanel(
+  root: HTMLDialogElement,
+  layer: HTMLDivElement,
+  surface: HTMLDivElement,
+  buttonLayer: HTMLDivElement,
+) {
+  const { scrollbarGutter } = getComputedStyle(document.documentElement)
+  if (scrollbarGutter !== 'stable both-edges' && window.innerWidth > document.documentElement.clientWidth) {
+    root.setAttribute('data-reserve-gutter', '')
+  }
+
+  const positioner = useAnchoredDialogPosition({
+    root, layer, panel: surface, buttonLayer,
+    getTrigger: () => document.getElementById(props.triggerId),
+    getPreferredDirection: () => props.preferredDirection,
+  })
+  positioner.track(() => {
+    if (root.open && !animation) positioner.place()
+  })
+  return positioner
+}
+
+function centerOf(rect: DialogRect) {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+}
+
+function sync(reduceMotion: boolean, eases: {
   motion: gsap.EaseFunction
   appearance: gsap.EaseFunction
   closingBlur: gsap.EaseFunction
@@ -248,7 +302,6 @@ function sync(eases: {
   const layer = buttonLayer.value
   if (!element || !surfaceLayer || !surface || !mask || !layer) return
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (animation && !reduceMotion && (!hiddenTrigger || hiddenTrigger.isConnected)) {
     if (open.value) {
       interruptedClose?.kill()
@@ -262,8 +315,8 @@ function sync(eases: {
         // Move quickly through the slow end of the entrance when closing mid-flight.
         animation.pause()
         interruptedClose = animation.tweenTo(0, {
-          duration: animation.time() / interruptedCloseSpeed,
-          ease: 'power2.out',
+          duration: interruptedCloseDuration(animation.time()),
+          ease: interruptedCloseEase,
         })
       } else animation.reverse()
     } else {
@@ -275,14 +328,20 @@ function sync(eases: {
 
   clearAnimation()
   if (reduceMotion || !hiddenTrigger?.isConnected) restoreTrigger()
+  if (open.value && position.value === 'anchored') {
+    anchored ??= positionAnchoredPanel(element, surfaceLayer, surface, layer)
+  }
   if (element.open === open.value) {
-    if (!open.value) closeModal(element)
+    if (open.value) anchored?.place()
+    else closeModal(element)
     return
   }
 
   if (reduceMotion) {
-    if (open.value) showModal(element)
-    else closeModal(element)
+    if (open.value) {
+      showModal(element)
+      anchored?.place()
+    } else closeModal(element)
     return
   }
 
@@ -292,7 +351,7 @@ function sync(eases: {
 
   const origin = document.getElementById(props.triggerId)
   const bounds = origin?.getBoundingClientRect()
-  const originState = origin && bounds?.width && bounds.height
+  let originState = origin && bounds?.width && bounds.height
     ? Flip.getState(origin)
     : undefined
   const visual = originState && bounds && origin?.hasAttribute('data-animated-button')
@@ -300,10 +359,44 @@ function sync(eases: {
     : undefined
 
   if (opening) showModal(element)
+  const layout = anchored?.measure(!opening)
+  if (layout && opening) anchored?.place(layout.placement)
+
+  let visibleBounds: DialogRect | undefined = bounds
+  if (layout) {
+    const current = layout.current
+    if (!current || !bounds) {
+      originState = undefined
+    } else if (!sameDialogRect(current.bounds, current.visible)) {
+      const { visible, bounds: anchor } = current
+      const crop = {
+        top: visible.top - anchor.top, right: anchor.right - visible.right,
+        bottom: anchor.bottom - visible.bottom, left: visible.left - anchor.left,
+      }
+      visibleBounds = dialogRect(bounds.left + crop.left, bounds.top + crop.top,
+        bounds.right - crop.right, bounds.bottom - crop.bottom)
+      if (visibleBounds.width > 0 && visibleBounds.height > 0) {
+        // Fit to the visible part of a trigger that is clipped by a scrolling ancestor.
+        const target = document.createElement('div')
+        Object.assign(target.style, {
+          position: 'absolute', left: `${visibleBounds.left - layout.origin.left}px`,
+          top: `${visibleBounds.top - layout.origin.top}px`,
+          width: `${visibleBounds.width}px`, height: `${visibleBounds.height}px`,
+        })
+        layer.append(target)
+        originState = Flip.getState(target)
+        target.remove()
+        if (visual) visual.style.clipPath = `inset(${crop.top}px ${crop.right}px ${crop.bottom}px ${crop.left}px)`
+      } else {
+        originState = undefined
+      }
+    }
+  }
 
   const finish = () => {
     clearAnimation()
-    if (!open.value) closeModal(element)
+    if (open.value) anchored?.place()
+    else closeModal(element)
   }
 
   const timeline = gsap.timeline({ paused: true, onComplete: finish, onReverseComplete: finish })
@@ -311,7 +404,7 @@ function sync(eases: {
   if (opening) animation.from(mask, { ...backdropFade }, 0)
   else animation.to(mask, { ...backdropFade }, 0)
 
-  if (!origin || !bounds || !originState) {
+  if (!origin || !visibleBounds || !originState) {
     if (opening) animation.from(surface, { ...backdropFade }, 0)
     else animation.to(surface, { ...backdropFade }, 0)
     animation.play()
@@ -321,39 +414,44 @@ function sync(eases: {
   const fitted = Flip.fit(surface, originState, { scale: true, getVars: true })
   const movement = { ...fitted, duration: travelDuration, ease: eases.motion }
   const { filter, borderRadius } = getComputedStyle(surface)
+  const source = centerOf(visibleBounds)
+  const destination = centerOf(surface.getBoundingClientRect())
   let buttonTravel: { x: number; y: number } | undefined
   if (visual) {
-    if (hiddenTrigger !== origin) restoreTrigger()
-    hiddenTrigger = origin
-    origin.setAttribute('data-animated-button-morphing', '')
-    const destination = surface.getBoundingClientRect()
-    buttonTravel = {
-      x: destination.left + destination.width / 2 - bounds.left - bounds.width / 2,
-      y: destination.top + destination.height / 2 - bounds.top - bounds.height / 2,
+    if (layout) {
+      visual.style.left = `${parseFloat(visual.style.left) - layout.origin.left}px`
+      visual.style.top = `${parseFloat(visual.style.top) - layout.origin.top}px`
     }
-    buttonVisual = visual
-    layer.append(visual)
+    mountButtonCopy(origin, visual, layer)
+    buttonTravel = { x: destination.x - source.x, y: destination.y - source.y }
   }
 
   const fromTrigger = opening
-  let offsetX = 0
-  let offsetY = 0
+  let sourceOffset = { x: 0, y: 0 }
   let translation = ''
   timeline.eventCallback('onUpdate', () => {
+    const current = anchored?.measure(!fromTrigger, true)
+    const triggerBounds = current ? current.current?.visible : origin.getBoundingClientRect()
     // Keep the last measured position if the trigger disappears during the morph.
-    if (origin.isConnected) {
-      const current = origin.getBoundingClientRect()
-      if (current.width && current.height) {
-        offsetX = current.left + (current.width - bounds.width) / 2 - bounds.left
-        offsetY = current.top + (current.height - bounds.height) / 2 - bounds.top
+    if (triggerBounds?.width && triggerBounds.height) {
+      const center = centerOf(triggerBounds)
+      sourceOffset = {
+        x: center.x + (current?.origin.left ?? 0) - source.x,
+        y: center.y + (current?.origin.top ?? 0) - source.y,
       }
     }
 
-    // Apply the scroll offset in proportion to how close the morph is to the trigger.
+    // Blend layout changes into the morph according to its distance from each end.
     const progress = eases.motion(Math.min(timeline.time() / travelDuration, 1))
     const weight = fromTrigger ? 1 - progress : progress
-    const x = offsetX * weight
-    const y = offsetY * weight
+    let x = sourceOffset.x * weight
+    let y = sourceOffset.y * weight
+    if (current && layout && fromTrigger) {
+      const before = centerOf(layout.placement.rect)
+      const after = centerOf(current.placement.rect)
+      x += (after.x - before.x) * progress
+      y += (after.y - before.y) * progress
+    }
     const next = x || y ? `translate(${x}px, ${y}px)` : ''
     if (next === translation) return
 
@@ -410,10 +508,23 @@ onMounted(() => {
     appearance: CustomEase.create('', 'M0,0 C0.56,0.27 0,1 1,1'),
     closingBlur: CustomEase.create('', 'M0,0 C0.37,0.35 0,1 1,1'),
   }
-  watch(open, () => sync(eases), { immediate: true, flush: 'post' })
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const onMotionChange = () => sync(motion.matches, eases)
+  motion.addEventListener('change', onMotionChange)
+  removeMotionListener = () => motion.removeEventListener('change', onMotionChange)
+  watch(() => [props.triggerId, props.preferredDirection], () => anchored?.invalidate(), { flush: 'post' })
+  watch(open, async (isOpen) => {
+    if (isOpen && !dialog.value?.open && !dialog.value?.hasAttribute('data-closing') && position.value !== props.position) {
+      position.value = props.position
+      await nextTick()
+      if (!open.value) return
+    }
+    sync(motion.matches, eases)
+  }, { immediate: true, flush: 'post' })
 })
 
 onBeforeUnmount(() => {
+  removeMotionListener?.()
   clearAnimation()
   if (dialog.value) closeModal(dialog.value)
 })
@@ -423,6 +534,7 @@ onBeforeUnmount(() => {
   <dialog
     ref="dialog"
     class="animated-dialog"
+    :data-position="position === 'anchored' ? position : undefined"
     :closedby="props.closeOnEscape ? 'closerequest' : 'none'"
     :aria-label="props.ariaLabel"
     :aria-labelledby="props.ariaLabelledby ?? (props.ariaLabel == null && slots.title && (slots.content || !slots.header) ? titleId : undefined)"
@@ -434,7 +546,7 @@ onBeforeUnmount(() => {
     @pointercancel="resetMaskPress"
     @click="onMaskClick"
   >
-    <div ref="panelLayer">
+    <div ref="panelLayer" :class="position === 'anchored' ? 'animated-dialog__anchored-shell' : undefined">
       <div ref="panel" class="animated-dialog__panel">
         <template v-if="slots.content">
           <div v-if="slots.title || slots.description" class="animated-dialog__visually-hidden">
@@ -483,9 +595,13 @@ onBeforeUnmount(() => {
   opacity: 0 !important;
 }
 
-:global(html:has(.animated-dialog:modal)) {
+:global(html:has(.animated-dialog:not([data-position='anchored']):modal, .animated-dialog[data-reserve-gutter]:modal)) {
   overflow: hidden;
   scrollbar-gutter: stable;
+}
+
+:global(html:has(.animated-dialog[data-position='anchored']:modal)) {
+  overflow: hidden;
 }
 
 .animated-dialog {
@@ -494,7 +610,7 @@ onBeforeUnmount(() => {
   margin: auto;
   padding: 0;
   border: 0;
-  width: min(30rem, calc(100% - 2rem));
+  width: min(var(--animated-dialog-width, 30rem), calc(100% - 2rem));
   max-width: none;
   max-height: none;
   overflow: visible;
@@ -529,7 +645,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 1.75rem;
-  border-radius: 1.5rem;
+  border-radius: var(--animated-dialog-radius, 1.5rem);
   background: var(--animated-dialog-surface, #fffdf4);
   box-shadow: 0 10px 10px rgb(0 0 0 / 18%);
 }
@@ -576,5 +692,35 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   pointer-events: none;
+}
+
+.animated-dialog[data-position='anchored'] {
+  margin: 0;
+  width: auto;
+  height: auto;
+}
+
+.animated-dialog[data-position='anchored'] .animated-dialog__button-layer {
+  position: absolute;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+
+.animated-dialog[data-position='anchored'] .animated-dialog__button-layer::before {
+  content: '';
+  position: absolute;
+  width: var(--animated-dialog-width, 30rem);
+  visibility: hidden;
+}
+
+.animated-dialog__anchored-shell {
+  position: absolute;
+  width: var(--animated-dialog-width, 30rem);
+}
+
+.animated-dialog__anchored-shell .animated-dialog__panel {
+  box-sizing: border-box;
+  max-height: var(--animated-dialog-available-height, calc(100dvh - 2rem));
+  overflow-wrap: anywhere;
 }
 </style>

@@ -8,7 +8,7 @@
       "type": "registry:item",
       "title": "Animated Dialog",
       "description": "A Vue button and native dialog that morph between the trigger and panel.",
-      "dependencies": ["gsap@^3.14.0"],
+      "dependencies": ["motion-v@^2.13.0"],
       "files": [
         {
           "path": "registry/morphui/animated-dialog/AnimatedButton.ts",

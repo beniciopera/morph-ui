@@ -45,9 +45,9 @@ export default defineComponent({
 
     return () => {
       const children = slots.default?.().filter(child => child.type !== Comment) ?? []
-      if (children.length !== 1) return children
-
       const [button] = children
+      if (children.length !== 1 || !button) return children
+
       return cloneVNode(button, mergeProps(attrs, {
         id: props.id,
         type: button.props?.type ?? attrs.type ?? 'button',

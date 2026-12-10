@@ -6,9 +6,9 @@ The source registry for morphUI’s animated Vue components. [Documentation and 
 
 ## Animated Dialog
 
-`AnimatedButton` and `AnimatedDialog` morph a button into a native dialog. The components require Vue 3.5+ and use GSAP for the transition. [Animated Dialog guide](https://www.morphui.tech/docs/components/animated-dialog)
+`AnimatedButton` and `AnimatedDialog` morph a button into a native dialog. The components require Vue 3.5+ and use Motion for Vue for the transition. [Animated Dialog guide](https://www.morphui.tech/docs/components/animated-dialog)
 
-Set `position="anchored"` on `AnimatedDialog` to expand the panel from its trigger. The panel adapts to the available space in the viewport. [Anchored dialog example](https://www.morphui.tech/docs/components/animated-dialog#anchored)
+The panel opens at the center of the viewport by default. Set `position="anchored"` on `AnimatedDialog` to expand the panel in place from its trigger. Use `preferred-direction` to pick `left`, `right`, `up`, or `down` when space allows. The default is `auto`. The panel adapts to the visible space and returns to the trigger’s current position when closed. [Anchored dialog example](https://www.morphui.tech/docs/components/animated-dialog#anchored)
 
 ## Installation
 
@@ -18,13 +18,27 @@ Run the CLI from the root of your Vue 3.5+ app. It works without Tailwind CSS, P
 npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog
 ```
 
-The CLI installs GSAP and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into `src/components/morphui/animated-dialog/`. Import the components from that folder and edit the source directly in your project.
+The CLI installs `motion-v@^2.13.0` and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into `src/components/morphui/animated-dialog/`. Import the components from that folder and edit the source directly in your project.
 
 Use `--path` if your app keeps components in a different directory.
 
 ```sh
 npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog --path app/components/morphui/animated-dialog
 ```
+
+For manual installation, run `npm install motion-v@^2.13.0` and copy all three files from [the Animated Dialog source](registry/morphui/animated-dialog/) into the same directory.
+
+## Theming
+
+Set the CSS custom properties on `AnimatedDialog` or an ancestor. The `--animated-dialog-border` token accepts any CSS `border` shorthand value and defaults to `none` in both positions. Pass `class="my-dialog"` to `AnimatedDialog` to use this example.
+
+```css
+.my-dialog {
+  --animated-dialog-border: 1px solid #d6d3c9;
+}
+```
+
+Use `--animated-dialog-width` and `--animated-dialog-radius` to adjust the panel dimensions and corners. Use `--animated-dialog-surface`, `--animated-dialog-text`, and `--animated-dialog-backdrop` to customize the colors. [Animated Dialog API reference](https://www.morphui.tech/docs/components/animated-dialog/api#theming)
 
 ## Contributing
 

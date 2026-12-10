@@ -32,7 +32,7 @@ export type AnchoredPlacement = {
   side: Side
 }
 
-type TriggerGeometry = {
+export type TriggerGeometry = {
   element: HTMLElement
   bounds: DialogRect
   visible: DialogRect
@@ -139,16 +139,20 @@ export function useAnchoredDialogPosition(options: {
   root: HTMLDialogElement
   layer: HTMLDivElement
   panel: HTMLDivElement
-  buttonLayer: HTMLDivElement
+  metrics: HTMLDivElement | null
   getTrigger: () => HTMLElement | null
   getPreferredDirection: () => PreferredDirection
 }) {
-  const { root, layer, panel, buttonLayer, getTrigger, getPreferredDirection } = options
+  const { root, layer, panel, metrics, getTrigger, getPreferredDirection } = options
   let previousSide: Side | undefined
   let lastAnchor: DialogRect | undefined
   let rtl = false
   let frame = 0
-  let render: (() => void) | undefined
+  let scrollFrame = 0
+  let pendingScroll = false
+  let render: ((layoutChanged: boolean) => void) | undefined
+  let renderScroll: (() => boolean) | undefined
+  let layoutChanged = false
   let observer: ResizeObserver | undefined
   let treeObserver: MutationObserver | undefined
   let movementObserver: IntersectionObserver | undefined
@@ -167,13 +171,35 @@ export function useAnchoredDialogPosition(options: {
     if (!render || frame) return
     frame = requestAnimationFrame(() => {
       frame = 0
-      render?.()
+      const invalidated = layoutChanged
+      layoutChanged = false
+      render?.(invalidated)
     })
   }
 
   function invalidate() {
     dirty = true
+    layoutChanged = true
     schedule()
+  }
+
+  function onScroll() {
+    if (scrollFrame) {
+      pendingScroll = true
+      return
+    }
+    if (frame || !renderScroll?.()) {
+      schedule()
+      return
+    }
+
+    // Scroll geometry is already up to date. Apply the exit correction before this paint.
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0
+      if (!pendingScroll) return
+      pendingScroll = false
+      onScroll()
+    })
   }
 
   function watchMovement(element: HTMLElement, bounds: DOMRect) {
@@ -192,7 +218,7 @@ export function useAnchoredDialogPosition(options: {
     movementObserver.observe(element)
   }
 
-  function readTrigger(view: DialogRect, origin: DOMRect, moving: boolean) {
+  function readTrigger(view: DialogRect, observeMovement: boolean) {
     const element = getTrigger()
     if (element !== trigger) {
       if (trigger) observer?.unobserve(trigger)
@@ -203,23 +229,22 @@ export function useAnchoredDialogPosition(options: {
       dirty = true
     }
     if (!element?.isConnected) return
+    const style = getComputedStyle(element)
     if (dirty) {
-      const style = getComputedStyle(element)
       rtl = style.direction === 'rtl'
       clips = clippingAncestors(element)
     }
 
-    const raw = element.getBoundingClientRect()
-    if (!raw.width || !raw.height || getComputedStyle(element).visibility !== 'visible') return
-    if (!moving) watchMovement(element, raw)
-    const bounds = dialogRect(raw.left - origin.left, raw.top - origin.top, raw.right - origin.left, raw.bottom - origin.top)
+    const bounds = element.getBoundingClientRect()
+    if (!bounds.width || !bounds.height || style.visibility !== 'visible') return
+    if (observeMovement) watchMovement(element, bounds)
     let visible = boundDialogRect(bounds, view)
     for (const clip of clips) {
       const rect = clip.element.getBoundingClientRect()
       const scaleX = rect.width / (clip.element.offsetWidth || rect.width || 1)
       const scaleY = rect.height / (clip.element.offsetHeight || rect.height || 1)
-      const left = rect.left - origin.left + clip.element.clientLeft * scaleX
-      const top = rect.top - origin.top + clip.element.clientTop * scaleY
+      const left = rect.left + clip.element.clientLeft * scaleX
+      const top = rect.top + clip.element.clientTop * scaleY
       if (clip.x) {
         visible = boundDialogRect(visible, { ...visible, left, right: left + clip.element.clientWidth * scaleX })
       }
@@ -230,25 +255,41 @@ export function useAnchoredDialogPosition(options: {
     if (visible.width > 0 && visible.height > 0) return { element, bounds, visible } satisfies TriggerGeometry
   }
 
-  function measure(keepPlacement = false, moving = false) {
-    const origin = root.getBoundingClientRect()
+  function viewportBounds() {
     const visual = window.visualViewport
     const left = visual?.offsetLeft ?? 0
     const top = visual?.offsetTop ?? 0
-    const view = dialogRect(left, top, left + (visual?.width ?? document.documentElement.clientWidth),
+    return dialogRect(left, top, left + (visual?.width ?? document.documentElement.clientWidth),
       top + (visual?.height ?? document.documentElement.clientHeight))
-    if (dirty) {
-      const style = getComputedStyle(buttonLayer)
+  }
+
+  function measureTrigger() {
+    return readTrigger(viewportBounds(), false)
+  }
+
+  function measure(keepPlacement = false) {
+    const origin = root.getBoundingClientRect()
+    const viewport = viewportBounds()
+    const current = readTrigger(viewport, !keepPlacement)
+    const relative = (rect: DialogRect) => dialogRect(rect.left - origin.left, rect.top - origin.top,
+      rect.right - origin.left, rect.bottom - origin.top)
+    if (dirty && metrics) {
+      const style = getComputedStyle(metrics)
       padding = {
         left: parseFloat(style.paddingLeft), top: parseFloat(style.paddingTop),
         right: parseFloat(style.paddingRight), bottom: parseFloat(style.paddingBottom),
       }
       rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-      preferredWidth = parseFloat(getComputedStyle(buttonLayer, '::before').width) || 30 * rem
+      preferredWidth = parseFloat(getComputedStyle(metrics, '::before').width) || 30 * rem
     }
 
-    const current = readTrigger(view, origin, moving)
-    if (current) lastAnchor = current.visible
+    if (!metrics) {
+      dirty = false
+      return { origin, current, placement: undefined }
+    }
+
+    if (current) lastAnchor = relative(current.visible)
+    const view = relative(viewport)
     const placement = keepPlacement && placed ? placed : resolveAnchoredPlacement({
       bounds: insetViewport(view, padding), trigger: lastAnchor, preferredWidth,
       usefulHeight: 12 * rem, rtl, previousSide, preferredDirection: getPreferredDirection(),
@@ -259,7 +300,7 @@ export function useAnchoredDialogPosition(options: {
           const previousHeight = layer.style.getPropertyValue(heightProperty)
           layer.style.width = `${nextWidth}px`
           layer.style.setProperty(heightProperty, 'none')
-          // Measure the unscaled content, including when Flip is animating the panel.
+          // Measure the unscaled content, including while the panel is animating.
           height = panel.offsetHeight
           layer.style.width = previousWidth
           layer.style.setProperty(heightProperty, previousHeight)
@@ -275,6 +316,8 @@ export function useAnchoredDialogPosition(options: {
   }
 
   function place(placement = measure().placement) {
+    if (!placement) return
+
     const { rect } = placement
     if (!placed || !sameDialogRect(placed.rect, rect)) {
       layer.style.left = `${rect.left}px`
@@ -285,8 +328,9 @@ export function useAnchoredDialogPosition(options: {
     placed = placement
   }
 
-  function track(update: () => void) {
+  function track(update: (layoutChanged: boolean) => void, updateOnScroll: () => boolean) {
     render = update
+    renderScroll = updateOnScroll
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(invalidate)
       observer.observe(panel, { box: 'border-box' })
@@ -298,26 +342,28 @@ export function useAnchoredDialogPosition(options: {
       })
       treeObserver.observe(document.body, { childList: true, subtree: true })
     }
-    window.addEventListener('scroll', schedule, { capture: true, passive: true })
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', invalidate, { passive: true })
     window.visualViewport?.addEventListener('resize', invalidate)
-    window.visualViewport?.addEventListener('scroll', schedule)
+    window.visualViewport?.addEventListener('scroll', onScroll)
   }
 
   function stop() {
     cancelAnimationFrame(frame)
+    cancelAnimationFrame(scrollFrame)
     render = undefined
+    renderScroll = undefined
     observer?.disconnect()
     treeObserver?.disconnect()
     movementObserver?.disconnect()
-    window.removeEventListener('scroll', schedule, true)
+    window.removeEventListener('scroll', onScroll, true)
     window.removeEventListener('resize', invalidate)
     window.visualViewport?.removeEventListener('resize', invalidate)
-    window.visualViewport?.removeEventListener('scroll', schedule)
+    window.visualViewport?.removeEventListener('scroll', onScroll)
     for (const property of ['left', 'top', 'width', '--animated-dialog-available-height']) {
       layer.style.removeProperty(property)
     }
   }
 
-  return { measure, place, track, invalidate, stop }
+  return { measure, measureTrigger, place, track, invalidate, stop }
 }

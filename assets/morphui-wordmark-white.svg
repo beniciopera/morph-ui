@@ -1,7 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 112" fill="none">
+  <title>morphUI</title>
+  <defs>
+    <radialGradient id="glass" cx="43%" cy="29%" r="78%">
+      <stop offset="0" stop-color="#133e2e"/>
+      <stop offset=".56" stop-color="#247856"/>
+      <stop offset=".82" stop-color="#62c49a"/>
+      <stop offset="1" stop-color="#9ce6bd"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2=".85" y2="1">
+      <stop offset="0" stop-color="#d7fae5"/>
+      <stop offset=".46" stop-color="#4a997a"/>
+      <stop offset="1" stop-color="#166043"/>
+    </linearGradient>
+  </defs>
   <rect width="350" height="112" rx="16" fill="#18181b"/>
   <g transform="translate(18 8)">
-    <path d="M13 70V35C13 22 28 17 37 28L48 43L59 28C68 17 83 22 83 35V70" stroke="#ffffff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+    <g transform="translate(-2 -2)">
+      <path d="M44 15C46 8 54 8 56 15C60 29 71 40 85 44C92 46 92 54 85 56C71 60 60 71 56 85C54 92 46 92 44 85C40 71 29 60 15 56C8 54 8 46 15 44C29 40 40 29 44 15Z"
+        fill="url(#glass)" stroke="url(#rim)" stroke-width="3"/>
+      <g fill="#102b20" stroke="#8dd5b4" stroke-width="1.3">
+        <ellipse cx="42" cy="47" rx="3.7" ry="4.5"/>
+        <ellipse cx="58" cy="47" rx="3.7" ry="4.5"/>
+      </g>
+    </g>
     <text x="106" y="64" font-family="Inter, Arial, sans-serif" font-size="51" font-weight="600" letter-spacing="-3" fill="#ffffff">morph<tspan font-weight="400">UI</tspan></text>
   </g>
 </svg>

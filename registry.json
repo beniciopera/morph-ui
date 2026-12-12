@@ -26,6 +26,47 @@
           "target": "~/src/components/morphui/animated-dialog/useAnchoredDialogPosition.ts"
         }
       ]
+    },
+    {
+      "name": "animated-swap",
+      "type": "registry:item",
+      "title": "Animated Swap",
+      "description": "Replace inline text or slot content with a blur or vertical slide.",
+      "files": [
+        {
+          "path": "registry/morphui/animated-content/AnimatedSwap.vue",
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-content/AnimatedSwap.vue"
+        },
+        {
+          "path": "registry/morphui/animated-content/useLatestTransition.ts",
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-content/useLatestTransition.ts"
+        }
+      ]
+    },
+    {
+      "name": "animated-digits",
+      "type": "registry:item",
+      "title": "Animated Digits",
+      "description": "Roll the digits that change in a localized number.",
+      "files": [
+        {
+          "path": "registry/morphui/animated-content/AnimatedDigits.vue",
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-content/AnimatedDigits.vue"
+        },
+        {
+          "path": "registry/morphui/animated-content/numberParts.ts",
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-content/numberParts.ts"
+        },
+        {
+          "path": "registry/morphui/animated-content/useLatestTransition.ts",
+          "type": "registry:file",
+          "target": "~/src/components/morphui/animated-content/useLatestTransition.ts"
+        }
+      ]
     }
   ]
 }

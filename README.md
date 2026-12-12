@@ -4,9 +4,13 @@
 
 The source registry for morphUI’s animated Vue components. [Documentation and live demos](https://www.morphui.tech/)
 
-## Animated Dialog
+## Components
 
-`AnimatedButton` and `AnimatedDialog` morph a button into a native dialog. The components require Vue 3.5+ and use Motion for Vue for the transition. [Animated Dialog guide](https://www.morphui.tech/docs/components/animated-dialog)
+- **Animated Dialog** morphs a button into a native dialog using Motion for Vue. [Animated Dialog guide](https://www.morphui.tech/docs/components/animated-dialog)
+- **Animated Swap** replaces inline text or slot content with a blur or a vertical slide. [Animated Swap guide](https://www.morphui.tech/docs/components/animated-swap)
+- **Animated Digits** rolls the digits that change in a localized number. [Animated Digits guide](https://www.morphui.tech/docs/components/animated-digits)
+
+### Animated Dialog positioning
 
 The panel opens at the center of the viewport by default. Set `position="anchored"` on `AnimatedDialog` to expand the panel in place from its trigger. Use `preferred-direction` to pick `left`, `right`, `up`, or `down` when space allows. The default is `auto`. The panel adapts to the visible space and returns to the trigger’s current position when closed. [Anchored dialog example](https://www.morphui.tech/docs/components/animated-dialog#anchored)
 
@@ -16,9 +20,13 @@ Run the CLI from the root of your Vue 3.5+ app. It works without Tailwind CSS, P
 
 ```sh
 npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-dialog
+npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-swap
+npx shadcn-vue@2.9.0 add beniciopera/morph-ui/animated-digits
 ```
 
-The CLI installs `motion-v@^2.13.0` and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into `src/components/morphui/animated-dialog/`. Import the components from that folder and edit the source directly in your project.
+For Animated Dialog, the CLI installs `motion-v@^2.13.0` and copies `AnimatedButton.ts`, `AnimatedDialog.vue`, and `useAnchoredDialogPosition.ts` into `src/components/morphui/animated-dialog/`.
+
+Animated Swap and Animated Digits use Vue and browser APIs. The CLI copies each component and its helpers into `src/components/morphui/animated-content/`.
 
 Use `--path` if your app keeps components in a different directory.
 
